@@ -1,0 +1,52 @@
+# restructure.plan — Osysharp.Dns.Cloudflare
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 9 declarations: 8 given a home (0 as instance members, 0 beside their type), 0 tied, 0 with no home, 1 stay.
+# names: 8 renamed, 0 need a name, 0 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../admin             app
+
+## docs — 1 page read, 1 osy sample: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+# left untouched, does not parse as Osy#: README.md:7
+
+## homes — name, kind, home, as; why; how many references name it
+CloudflareError         class     -> CloudflareDns       nested class        # its users · 3 references in 1 file
+CloudflarePage          class     -> CloudflareDns       nested class        # its users · 2 references in 1 file
+CloudflareRecord        class     -> CloudflareDns       nested class        # its users · 4 references in 2 files
+CloudflareRecordList    class     -> CloudflareDns       nested class        # its users · 2 references in 1 file
+CloudflareRecordWrite   class     -> CloudflareDns       nested class        # its users · 10 references in 4 files
+CloudflareWriteAnswer   class     -> CloudflareDns       nested class        # its users · 1 reference in 1 file
+CloudflareZone          class     -> CloudflareDns       nested class        # its users · 4 references in 2 files
+CloudflareZoneList      class     -> CloudflareDns       nested class        # its users · 1 reference in 1 file
+
+## stays
+CloudflareDns           class     # a class with behaviour stays its own type
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## pins
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+CloudflareError         CloudflareDns.CloudflareError        CloudflareDns.Error                  # needs a name: one word (candidate `Error`); yours
+CloudflarePage          CloudflareDns.CloudflarePage         CloudflareDns.PageInfo               # needs a name: the name of one of its own members (`Page`): a member may not be named as the type it is in; yours
+CloudflareRecord        CloudflareDns.CloudflareRecord       CloudflareDns.HeldRecord             # needs a name: taken by another member (`Record`); yours
+CloudflareRecordList    CloudflareDns.RecordList             CloudflareDns.RecordList
+CloudflareRecordWrite   CloudflareDns.RecordWrite            CloudflareDns.RecordWrite
+CloudflareWriteAnswer   CloudflareDns.WriteAnswer            CloudflareDns.WriteAnswer
+CloudflareZone          CloudflareDns.CloudflareZone         CloudflareDns.Zone                   # needs a name: one word (candidate `Zone`); yours
+CloudflareZoneList      CloudflareDns.ZoneList               CloudflareDns.ZoneList

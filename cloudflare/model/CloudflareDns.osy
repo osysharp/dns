@@ -36,7 +36,7 @@ public class CloudflareDns : IDnsProvider {
     List<DnsRecord> found = [];
     var page = 1;
     while (true) {
-      var list = JsonSerializer.Deserialize<CloudflareRecordList>(Get(
+      var list = JsonSerializer.Deserialize<RecordList>(Get(
         "/zones/" + zone.ZoneId + "/dns_records?per_page=100&page=" + Convert.ToString(page)));
       foreach (var r in list.Result) {
         var kind = KindOf(r.Type);
@@ -140,12 +140,12 @@ public class CloudflareDns : IDnsProvider {
 
   /// The zone the token can see whose name is the longest that ends `name`. Refused, naming the zones it CAN see, when
   /// none does — the commonest setup mistake is a token scoped to another zone, and "not found" alone points nowhere.
-  CloudflareZone ZoneOf(string name) {
-    CloudflareZone? best = null;
+  Zone ZoneOf(string name) {
+    Zone? best = null;
     List<string> seen = [];
     var page = 1;
     while (true) {
-      var list = JsonSerializer.Deserialize<CloudflareZoneList>(Get("/zones?per_page=50&page=" + Convert.ToString(page)));
+      var list = JsonSerializer.Deserialize<ZoneList>(Get("/zones?per_page=50&page=" + Convert.ToString(page)));
       foreach (var z in list.Result) {
         seen.Add(z.Name);
         if (IsAtOrUnder(name, z.Name) && (best == null || z.Name.Length > best.Name.Length)) { best = z; }
@@ -161,10 +161,10 @@ public class CloudflareDns : IDnsProvider {
   }
 
   /// Every record at exactly `name` in `zone`.
-  List<CloudflareRecord> RecordsNamed(CloudflareZone zone, string name) {
-    var list = JsonSerializer.Deserialize<CloudflareRecordList>(Get(
+  List<HeldRecord> RecordsNamed(Zone zone, string name) {
+    var list = JsonSerializer.Deserialize<RecordList>(Get(
       "/zones/" + zone.ZoneId + "/dns_records?per_page=100&name=" + Uri.EscapeDataString(name)));
-    List<CloudflareRecord> exact = [];
+    List<HeldRecord> exact = [];
     foreach (var r in list.Result) {
       if (NormalisedDnsName(r.Name) == name) { exact.Add(r); }
     }
@@ -174,7 +174,7 @@ public class CloudflareDns : IDnsProvider {
   // ── the wire ────────────────────────────────────────────────────────────────────────────────────────────────────
 
   /// One record as the contract spells it.
-  DnsRecord Record(CloudflareRecord r) {
+  DnsRecord Record(HeldRecord r) {
     var kind = KindOf(r.Type) ?? DnsRecordKind.TXT;
     var value = r.Type == "TXT" ? Unquoted(r.Content) : r.Content.Trim().TrimEnd('.');
     return new DnsRecord { Name = NormalisedDnsName(r.Name), Kind = kind, Value = value, Ttl = (int)r.Ttl, ProviderId = r.RecordId,
@@ -210,7 +210,7 @@ public class CloudflareDns : IDnsProvider {
     var proxied = Proxied(kind, value);
     // A proxied record's TTL is Cloudflare's ("automatic", 1): sending one is meaningless, and comparing one made every
     // proxied record look changed on every write.
-    return JsonSerializer.Serialize(new CloudflareRecordWrite { Type = TypeOf(kind), Name = name, Content = value,
+    return JsonSerializer.Serialize(new RecordWrite { Type = TypeOf(kind), Name = name, Content = value,
       Ttl = proxied ? 1 : TtlOf(ttl), Proxied = proxied, Comment = owner == null || owner == "" ? null : owner });
   }
 
@@ -259,7 +259,7 @@ public class CloudflareDns : IDnsProvider {
   string Failure(string method, string path, HttpResponse r) {
     var detail = r.Body;
     if (r.Body.TrimStart().StartsWith("{")) {
-      var answer = JsonSerializer.Deserialize<CloudflareWriteAnswer>(r.Body);
+      var answer = JsonSerializer.Deserialize<WriteAnswer>(r.Body);
       if (answer.Errors.Count > 0) {
         List<string> lines = [];
         foreach (var e in answer.Errors) { lines.Add($"{e.Code}: {e.Message}"); }
@@ -271,5 +271,71 @@ public class CloudflareDns : IDnsProvider {
       line = line + ". The token needs Zone · DNS · Edit and Zone · Zone · Read on this zone.";
     }
     return line;
+  }
+
+  // Cloudflare's v4 API on the wire. JSON both ways, snake_case, every answer wrapped in the same envelope
+  // (`success`, `errors`, `result`, `result_info`), so each shape says its own external names.
+
+  /// One error in an envelope — Cloudflare's code and its own words.
+  public class Error {
+    [ExternalName("code")] public long Code = 0;
+    [ExternalName("message")] public string Message = "";
+  }
+
+  /// Which page of a listing this was, and how many there are.
+  public class PageInfo {
+    [ExternalName("page")] public long Page = 1;
+    [ExternalName("total_pages")] public long TotalPages = 1;
+  }
+
+  /// A zone — a domain Cloudflare hosts, such as `example.com`.
+  public class Zone {
+    [ExternalName("id")] public string ZoneId = "";
+    [ExternalName("name")] public string Name = "";
+  }
+
+  /// What `GET /zones` answers.
+  public class ZoneList {
+    [ExternalName("success")] public bool Success = false;
+    [ExternalName("errors")] public List<Error> Errors = [];
+    [ExternalName("result")] public List<Zone> Result = [];
+    [ExternalName("result_info")] public PageInfo? ResultInfo;
+  }
+
+  /// One DNS record as Cloudflare holds it.
+  public class HeldRecord {
+    [ExternalName("id")] public string RecordId = "";
+    [ExternalName("type")] public string Type = "";
+    [ExternalName("name")] public string Name = "";
+    [ExternalName("content")] public string Content = "";
+    [ExternalName("ttl")] public long Ttl = 1;
+    [ExternalName("proxied")] public bool Proxied = false;
+    /// The record's comment — where `SetOwnedRecord` writes its ownership mark. Cloudflare keeps up to 100 characters on every plan.
+    [ExternalName("comment")] public string? Comment;
+  }
+
+  /// What `GET /zones/{id}/dns_records` answers.
+  public class RecordList {
+    [ExternalName("success")] public bool Success = false;
+    [ExternalName("errors")] public List<Error> Errors = [];
+    [ExternalName("result")] public List<HeldRecord> Result = [];
+    [ExternalName("result_info")] public PageInfo? ResultInfo;
+  }
+
+  /// What a write (`POST`, `PUT`, `DELETE`) answers — the envelope; the record itself is not read back.
+  public class WriteAnswer {
+    [ExternalName("success")] public bool Success = false;
+    [ExternalName("errors")] public List<Error> Errors = [];
+  }
+
+  /// What a write sends — one record. `proxied` is true only for a CNAME to a tunnel: see the package's note.
+  public class RecordWrite {
+    [ExternalName("type")] public string Type = "";
+    [ExternalName("name")] public string Name = "";
+    [ExternalName("content")] public string Content = "";
+    [ExternalName("ttl")] public long Ttl = 60;
+    [ExternalName("proxied")] public bool Proxied = false;
+    /// The ownership mark, or null to write none.
+    [ExternalName("comment")] public string? Comment;
   }
 }

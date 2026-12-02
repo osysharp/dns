@@ -5,7 +5,7 @@ only `api.cloudflare.com`.
 
 ```osy
 use Osysharp.Dns@0;
-use Osysharp.Dns.Cloudflare@0 { egress "api.cloudflare.com"; }
+use Osysharp.Dns.Cloudflare@1 { egress "api.cloudflare.com"; }
 
 app.Dns = new DnsSetup {
   Provider = new CloudflareDns { ApiToken = Security.IsSecretSet("CloudflareDnsToken") ? Secret.CloudflareDnsToken : "" },

@@ -13,13 +13,14 @@
 //   there — a global front door in front of every zone, which this package deliberately is not (every request
 //   would cross clouds through it). A name this provider points at a zone's gateway resolves to that gateway.
 package Osysharp.Dns.Cloudflare {
-  version "0.4.0";
-  minPlatform "0.19.0";
+  version "1.0.0";
+  minPlatform "0.27.0";
   summary     "Cloudflare DNS as an Osysharp.Dns provider — records by the v4 API, TXT values added and removed one at a time, marked as owned in their comment, proxied only onto a tunnel.";
   model "model/*.osy";
-  use Osysharp.Dns@0;
+  use Osysharp.Dns@0.3;
   use Osysharp.Http;
   // The only host this package may reach.
   egress "api.cloudflare.com";
   tests "tests";
+  layout "Osysharp.Dns.Cloudflare" members;
 }

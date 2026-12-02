@@ -100,19 +100,19 @@ HttpResponse FakeGet(string url, Dictionary<string, string> headers) {
 /// POST — one more record.
 HttpResponse FakePost(string url, string body, Dictionary<string, string> headers) {
   new FakeCfCall { Method = "POST", Url = url, Body = body, Authorization = AuthOf(headers) };
-  var w = JsonSerializer.Deserialize<CloudflareRecordWrite>(body);
+  var w = JsonSerializer.Deserialize<CloudflareDns.RecordWrite>(body);
   new FakeCfRecord { RecordId = "rec-" + Security.RandomHex(6), ZoneId = ZoneIdIn(url), Type = w.Type, Name = w.Name,
     Content = w.Content, Ttl = TtlHeld(w), Proxied = w.Proxied, Comment = w.Comment };
   return new HttpResponse { StatusCode = 200, Body = "{\"success\":true,\"errors\":[]}" };
 }
 
 /// The TTL Cloudflare HOLDS after a write: a proxied record's is always its own "automatic", listed as 1, whatever was sent.
-long TtlHeld(CloudflareRecordWrite w) { return w.Proxied ? 1 : w.Ttl; }
+long TtlHeld(CloudflareDns.RecordWrite w) { return w.Proxied ? 1 : w.Ttl; }
 
 /// PUT — one record rewritten in place.
 HttpResponse FakePut(string url, string body, Dictionary<string, string> headers) {
   new FakeCfCall { Method = "PUT", Url = url, Body = body, Authorization = AuthOf(headers) };
-  var w = JsonSerializer.Deserialize<CloudflareRecordWrite>(body);
+  var w = JsonSerializer.Deserialize<CloudflareDns.RecordWrite>(body);
   var id = RecordIdIn(url);
   var row = FakeCfRecord.Single(r => r.RecordId == id);
   row.Type = w.Type;
