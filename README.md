@@ -15,7 +15,7 @@ dns.AddTxtValue("_acme-challenge.example.com", proof, 60);      // ADDS a value;
 ```osy
 // app.osy
 use Osysharp.Dns@0;
-use Osysharp.Dns.Cloudflare@0 { egress "api.cloudflare.com"; }   // the provider, or your own IDnsProvider
+use Osysharp.Dns.Cloudflare@1 { egress "api.cloudflare.com"; }   // the provider, or your own IDnsProvider
 ```
 
 ```osy
