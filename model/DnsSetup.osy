@@ -1,0 +1,8 @@
+namespace Osysharp.Dns;
+
+/// How the app's DNS records are written — `app.Dns = new DnsSetup { … }`.
+[AppSetting("Dns")]
+public class DnsSetup {
+  /// What writes them. None: nothing is written, and whatever meant to write says so where it is read.
+  public IDnsProvider? Provider = null;
+}

@@ -1,0 +1,17 @@
+namespace Osysharp.Dns;
+
+/// A DNS name as every comparison reads it: trimmed, lower-case, no trailing dot, and whether it lies at or under a domain.
+public static class DnsName {
+  /// A name as every comparison spells it: trimmed, lower-case, no trailing dot.
+  public static string Normalised(string name) {
+    return name.Trim().ToLower().TrimEnd('.');
+  }
+
+  /// Is `name` the domain itself, or a name under it? `a.example.com` is under `example.com`; `badexample.com` is not.
+  public static bool IsAtOrUnder(string name, string domain) {
+    var n = Normalised(name);
+    var d = Normalised(domain);
+    if (d == "") { return false; }
+    return n == d || n.EndsWith("." + d);
+  }
+}

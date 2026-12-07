@@ -36,13 +36,13 @@ void a_txt_value_is_added_beside_the_values_already_there_and_never_replaces_one
     Dns().AddTxtValue("_acme-challenge.example.test", "zone-a-proof", 60);
     Dns().AddTxtValue("_acme-challenge.example.test", "zone-b-proof", 60);
     Dns().AddTxtValue("_acme-challenge.example.test", "zone-b-proof", 60);
-    var values = TxtValuesAt(Dns().ListRecords("example.test"), "_acme-challenge.example.test");
+    var values = DnsRecord.TxtValuesAt(Dns().ListRecords("example.test"), "_acme-challenge.example.test");
     Assert.Equal(2, values.Count);
     Assert.Contains("zone-a-proof", values);
     Assert.Contains("zone-b-proof", values);
     // Removing one leaves the other — zone A finishing its challenge must not end zone B's.
     Dns().RemoveTxtValue("_acme-challenge.example.test", "zone-a-proof");
-    var left = TxtValuesAt(Dns().ListRecords("example.test"), "_acme-challenge.example.test");
+    var left = DnsRecord.TxtValuesAt(Dns().ListRecords("example.test"), "_acme-challenge.example.test");
     Assert.Equal(1, left.Count);
     Assert.Equal("zone-b-proof", left[0]);
     // Removing what is not there is not an error.
@@ -121,12 +121,12 @@ void a_listing_holds_the_domain_and_the_names_under_it_and_nothing_that_merely_e
 
 [Test]
 void a_target_is_pointed_at_with_the_kind_its_spelling_says() {
-  Assert.Equal(DnsRecordKind.A, KindToPointAt("203.0.113.7"));
-  Assert.Equal(DnsRecordKind.AAAA, KindToPointAt("2001:db8::7"));
-  Assert.Equal(DnsRecordKind.CNAME, KindToPointAt("gw.zone-a.example.test"));
-  Assert.Equal(DnsRecordKind.CNAME, KindToPointAt("300.1.1.1.example"));
-  Assert.True(IsAtOrUnder("x--y.example.test", "example.test"));
-  Assert.True(IsAtOrUnder("example.test.", "EXAMPLE.test"));
-  Assert.False(IsAtOrUnder("badexample.test", "example.test"));
-  Assert.False(IsAtOrUnder("example.test", ""));
+  Assert.Equal(DnsRecordKind.A, DnsRecord.KindToPointAt("203.0.113.7"));
+  Assert.Equal(DnsRecordKind.AAAA, DnsRecord.KindToPointAt("2001:db8::7"));
+  Assert.Equal(DnsRecordKind.CNAME, DnsRecord.KindToPointAt("gw.zone-a.example.test"));
+  Assert.Equal(DnsRecordKind.CNAME, DnsRecord.KindToPointAt("300.1.1.1.example"));
+  Assert.True(DnsName.IsAtOrUnder("x--y.example.test", "example.test"));
+  Assert.True(DnsName.IsAtOrUnder("example.test.", "EXAMPLE.test"));
+  Assert.False(DnsName.IsAtOrUnder("badexample.test", "example.test"));
+  Assert.False(DnsName.IsAtOrUnder("example.test", ""));
 }

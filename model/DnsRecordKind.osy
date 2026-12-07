@@ -1,0 +1,17 @@
+namespace Osysharp.Dns;
+
+/// The kinds of record this contract writes. APPEND-ONLY: `LocalDnsRecord` stores it by position.
+///
+/// ⚑ FOUR, ON PURPOSE. An address (A, AAAA), an alias (CNAME) and a text value (TXT) are what a platform needs to point a
+/// name somewhere and to prove it controls one. MX, SRV and CAA are real records an operator manages by hand at their
+/// provider, and a contract that offered them would be promising a mail or policy story nothing here tells.
+public enum DnsRecordKind {
+  /// An IPv4 address.
+  A,
+  /// An IPv6 address.
+  AAAA,
+  /// An alias: the name answers whatever the target answers.
+  CNAME,
+  /// A text value — an ownership proof, an ACME challenge.
+  TXT
+}

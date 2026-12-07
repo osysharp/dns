@@ -1,23 +1,5 @@
 namespace Osysharp.Dns;
 
-/// One record the LOCAL provider holds — the app's own table standing in for a DNS host.
-///
-/// ⚑ THE APP SAYS WHO MAY WRITE IT, so it is `Extensible` and grants nothing itself: `partial entity LocalDnsRecord {
-///   security { allow read, create, update, delete when IsOperator; } }`. A provider that writes records is, by its
-///   nature, something only the code meant to write them should reach — the package cannot know who that is.
-[Authority(Extensible)]
-[Index(Name)]
-public sealed entity LocalDnsRecord {
-  /// Fully qualified, lower-case, no trailing dot.
-  [Required, MaxLength(253)] string Name;
-  [Required] DnsRecordKind Kind;
-  /// The address, the alias's target, or the TXT value.
-  [Required, MaxLength(2000)] string Value;
-  [Min(0)] int Ttl = 300;
-  /// The ownership mark `SetOwnedRecord` wrote beside it, or empty.
-  [MaxLength(200)] string? Owner;
-}
-
 /// A DNS provider that keeps its records in the app's own `LocalDnsRecord` table and publishes nothing anywhere.
 ///
 /// For a TEST (what a record-writing feature wrote is a row it can assert), for a LOCAL platform (whose names resolve
@@ -34,7 +16,7 @@ public class LocalDnsProvider : IDnsProvider {
   public bool IsReady() { return true; }
 
   public List<DnsRecord> ListRecords(string domain) {
-    var d = NormalisedDnsName(domain);
+    var d = DnsName.Normalised(domain);
     List<DnsRecord> found = [];
     foreach (var row in LocalDnsRecord.Where(r => r.Name == d || r.Name.EndsWith("." + d)).OrderBy(r => r.Name).ToList()) {
       found.Add(new DnsRecord { Name = row.Name, Kind = row.Kind, Value = row.Value, Ttl = row.Ttl, ProviderId = row.Id.ToString(), Owner = row.Owner ?? "" });
@@ -48,14 +30,14 @@ public class LocalDnsProvider : IDnsProvider {
 
   /// `owner` null: the mark is left as it is (a plain `SetRecord`).
   void Set(string name, DnsRecordKind kind, string value, int ttl, string? owner) {
-    if (!IsAddressKind(kind)) {
+    if (!DnsRecord.IsAddressKind(kind)) {
       throw new ValidationException($"SetRecord writes an address — A, AAAA or CNAME — and {name} was asked for a {kind}. A TXT value is added with AddTxtValue, which never replaces another.");
     }
-    var n = NormalisedDnsName(name);
-    var v = kind == DnsRecordKind.CNAME ? NormalisedDnsName(value) : value.Trim();
+    var n = DnsName.Normalised(name);
+    var v = kind == DnsRecordKind.CNAME ? DnsName.Normalised(value) : value.Trim();
     var kept = false;
     foreach (var row in LocalDnsRecord.Where(r => r.Name == n).ToList()) {
-      if (!IsAddressKind(row.Kind)) { continue; }
+      if (!DnsRecord.IsAddressKind(row.Kind)) { continue; }
       if (!kept && row.Kind == kind && row.Value == v) {
         row.Ttl = ttl;
         if (owner != null) { row.Owner = owner == "" ? null : owner; }
@@ -68,20 +50,20 @@ public class LocalDnsProvider : IDnsProvider {
   }
 
   public void DeleteRecords(string name) {
-    var n = NormalisedDnsName(name);
+    var n = DnsName.Normalised(name);
     foreach (var row in LocalDnsRecord.Where(r => r.Name == n).ToList()) {
-      if (IsAddressKind(row.Kind)) { row.Delete(); }
+      if (DnsRecord.IsAddressKind(row.Kind)) { row.Delete(); }
     }
   }
 
   public void AddTxtValue(string name, string value, int ttl) {
-    var n = NormalisedDnsName(name);
+    var n = DnsName.Normalised(name);
     if (LocalDnsRecord.Any(r => r.Name == n && r.Kind == DnsRecordKind.TXT && r.Value == value)) { return; }
     new LocalDnsRecord { Name = n, Kind = DnsRecordKind.TXT, Value = value, Ttl = ttl };
   }
 
   public void RemoveTxtValue(string name, string value) {
-    var n = NormalisedDnsName(name);
+    var n = DnsName.Normalised(name);
     foreach (var row in LocalDnsRecord.Where(r => r.Name == n && r.Kind == DnsRecordKind.TXT && r.Value == value).ToList()) {
       row.Delete();
     }

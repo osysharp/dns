@@ -3,5 +3,5 @@
 app DnsKitTests {
   model "model/**/*.osy";
   tests "**/*.test.osy";
-  use Osysharp.Dns@0;
+  use Osysharp.Dns@1;
 }

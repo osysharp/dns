@@ -1,0 +1,19 @@
+namespace Osysharp.Dns;
+
+/// One record the LOCAL provider holds — the app's own table standing in for a DNS host.
+///
+/// ⚑ THE APP SAYS WHO MAY WRITE IT, so it is `Extensible` and grants nothing itself: `partial entity LocalDnsRecord {
+///   security { allow read, create, update, delete when IsOperator; } }`. A provider that writes records is, by its
+///   nature, something only the code meant to write them should reach — the package cannot know who that is.
+[Authority(Extensible)]
+[Index(Name)]
+public sealed entity LocalDnsRecord {
+  /// Fully qualified, lower-case, no trailing dot.
+  [Required, MaxLength(253)] string Name;
+  [Required] DnsRecordKind Kind;
+  /// The address, the alias's target, or the TXT value.
+  [Required, MaxLength(2000)] string Value;
+  [Min(0)] int Ttl = 300;
+  /// The ownership mark `SetOwnedRecord` wrote beside it, or empty.
+  [MaxLength(200)] string? Owner;
+}

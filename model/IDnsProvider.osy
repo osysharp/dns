@@ -1,0 +1,45 @@
+namespace Osysharp.Dns;
+
+/// Something that hosts DNS zones. Implement it for a provider and name an instance in `app.Dns`:
+/// `app.Dns = new DnsSetup { Provider = new CloudflareDns { ApiToken = … } };`
+///
+/// ⚠ PLAIN DATA ONLY — strings, numbers and lists of `DnsRecord` — so an implementation over `Http.*` in Osy# and one a
+/// host supplies natively are the same shape to whatever calls it.
+///
+/// ⚠ EVERY NAME IS FULLY QUALIFIED. A provider finds the zone a name belongs to itself (Cloudflare by the longest zone
+/// name that ends it); the caller never has to know where one zone ends and another begins.
+public interface IDnsProvider {
+  /// Short and stable — "cloudflare", "local". Recorded beside every record written through it.
+  string Key { get; }
+  /// Whether it can write right now — its credentials are set. A provider that is not ready writes nothing, and the
+  /// caller HOLDS what it meant to write rather than losing it.
+  bool IsReady();
+  /// Why it is not ready, in a sentence the person who reads it can act on. A default: a provider that knows WHICH
+  /// credential is missing should say so.
+  string NotReadyReason() => $"The DNS provider '{Key}' is not ready — its credentials are not set.";
+  /// Every record of the four kinds at `domain` and every name under it.
+  List<DnsRecord> ListRecords(string domain);
+  /// Make `name` carry exactly ONE address record — `kind` is A, AAAA or CNAME — replacing every A, AAAA and CNAME already
+  /// there (a CNAME cannot share its name with anything, so "add one more" is not a thing an address can mean). Writing
+  /// what is already there changes nothing. A TXT is refused: see `AddTxtValue`.
+  void SetRecord(string name, DnsRecordKind kind, string value, int ttl);
+  /// `SetRecord`, and the record carries `owner` as its ownership mark, so a later listing names it in `DnsRecord.Owner`.
+  /// Writing it again with the same mark changes nothing; with another mark, the mark is replaced.
+  ///
+  /// ⚑ A DEFAULT FOR A PROVIDER THAT CANNOT MARK A RECORD: it writes it unmarked, and the caller proves what it wrote some
+  ///   other way (its own ledger of records written) — so a listing is never TRUSTED to carry a mark, only read for one.
+  void SetOwnedRecord(string name, DnsRecordKind kind, string value, int ttl, string owner) => SetRecord(name, kind, value, ttl);
+  /// Does `record`, as listed, hold exactly what `SetRecord(record.Name, kind, value, ttl)` would write — the same kind and
+  /// target and, for a provider that has them, the same proxied flag and TTL? A record that answers no is DRIFT: something
+  /// changed it, or it was never written by this provider's rule. The default compares the kind and the target, which is
+  /// all a provider with no edge and no TTL rule writes.
+  bool IsAsWritten(DnsRecord record, DnsRecordKind kind, string value, int ttl) => record.Kind == kind && DnsName.Normalised(record.Value) == DnsName.Normalised(value);
+  /// Remove every A, AAAA and CNAME at `name`. Its TXT values stay. Removing nothing is not an error.
+  void DeleteRecords(string name);
+  /// ADD one TXT value at `name`, leaving every other value there. Adding a value that is already there is not an error.
+  ///
+  /// ⛔ NEVER REPLACE. Two zones answering two ACME challenges for one name publish two values at once.
+  void AddTxtValue(string name, string value, int ttl);
+  /// Remove ONE TXT value at `name`; every other value stays. Removing a value that is not there is not an error.
+  void RemoveTxtValue(string name, string value);
+}

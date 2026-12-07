@@ -1,0 +1,78 @@
+namespace Osysharp.Dns;
+
+/// One record, as a provider lists it.
+public class DnsRecord {
+  /// The fully-qualified name, lower-case, without the trailing dot: `billing--prod.example.com`.
+  public string Name = "";
+  public DnsRecordKind Kind = DnsRecordKind.A;
+  /// An address, the alias's target host (no trailing dot), or the TXT value (unquoted).
+  public string Value = "";
+  /// Seconds a resolver may keep the answer.
+  public int Ttl = 300;
+  /// The provider's own id for the record, when it has one — what its console and its support name it by.
+  public string ProviderId = "";
+  /// Whether the provider's EDGE answers for the name instead of the record's target — Cloudflare's "proxied". A provider
+  /// with no edge of its own always lists false.
+  public bool Proxied = false;
+  /// The ownership mark the record carries, as the provider lists it (`SetOwnedRecord` writes it) — empty for a record
+  /// nobody marked. What lets a writer tell a record IT wrote from one somebody else wrote at a name it cares about.
+  public string Owner = "";
+
+  /// Is this kind one an address setter writes — A, AAAA or CNAME?
+  public static bool IsAddressKind(DnsRecordKind kind) {
+    return kind == DnsRecordKind.A || kind == DnsRecordKind.AAAA || kind == DnsRecordKind.CNAME;
+  }
+
+  /// Is `value` an IPv4 address — four numbers from 0 to 255 joined by dots?
+  private static bool IsIpv4Address(string value) {
+    var parts = value.Trim().Split('.');
+    if (parts.Length != 4) { return false; }
+    foreach (var part in parts) {
+      if (part.Length == 0 || part.Length > 3) { return false; }
+      for (var i = 0; i < part.Length; i++) {
+        if ("0123456789".IndexOf(part.Substring(i, 1)) < 0) { return false; }
+      }
+      if (Convert.ToInt32(part) > 255) { return false; }
+    }
+    return true;
+  }
+
+  /// Is `value` an IPv6 address? A host name never carries a colon and an IPv6 address always does, and only hex digits,
+  /// colons and (for an embedded IPv4 tail) dots may appear.
+  private static bool IsIpv6Address(string value) {
+    var v = value.Trim().ToLower();
+    if (v.IndexOf(":") < 0) { return false; }
+    for (var i = 0; i < v.Length; i++) {
+      if ("0123456789abcdef:.".IndexOf(v.Substring(i, 1)) < 0) { return false; }
+    }
+    return true;
+  }
+
+  /// The kind of record that points a name at `target`: an IPv4 address is an A, an IPv6 address an AAAA, and a host name
+  /// a CNAME. One rule, so every caller pointing a name somewhere agrees on what kind it wrote.
+  public static DnsRecordKind KindToPointAt(string target) {
+    if (IsIpv4Address(target)) { return DnsRecordKind.A; }
+    if (IsIpv6Address(target)) { return DnsRecordKind.AAAA; }
+    return DnsRecordKind.CNAME;
+  }
+
+  /// The address records (A, AAAA, CNAME) at exactly `name`, among `records`.
+  public static List<DnsRecord> AddressRecordsAt(List<DnsRecord> records, string name) {
+    var n = DnsName.Normalised(name);
+    List<DnsRecord> found = [];
+    foreach (var r in records) {
+      if (DnsName.Normalised(r.Name) == n && IsAddressKind(r.Kind)) { found.Add(r); }
+    }
+    return found;
+  }
+
+  /// The TXT values at exactly `name`, among `records`.
+  public static List<string> TxtValuesAt(List<DnsRecord> records, string name) {
+    var n = DnsName.Normalised(name);
+    List<string> found = [];
+    foreach (var r in records) {
+      if (DnsName.Normalised(r.Name) == n && r.Kind == DnsRecordKind.TXT) { found.Add(r.Value); }
+    }
+    return found;
+  }
+}
