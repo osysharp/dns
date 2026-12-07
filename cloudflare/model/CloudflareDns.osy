@@ -31,7 +31,7 @@ public class CloudflareDns : IDnsProvider {
   }
 
   public List<DnsRecord> ListRecords(string domain) {
-    var d = NormalisedDnsName(domain);
+    var d = DnsName.Normalised(domain);
     var zone = ZoneOf(d);
     List<DnsRecord> found = [];
     var page = 1;
@@ -41,7 +41,7 @@ public class CloudflareDns : IDnsProvider {
       foreach (var r in list.Result) {
         var kind = KindOf(r.Type);
         if (kind == null) { continue; }
-        if (!IsAtOrUnder(r.Name, d)) { continue; }
+        if (!DnsName.IsAtOrUnder(r.Name, d)) { continue; }
         found.Add(Record(r));
       }
       if (list.ResultInfo == null || list.ResultInfo.Page >= list.ResultInfo.TotalPages) { break; }
@@ -67,7 +67,7 @@ public class CloudflareDns : IDnsProvider {
   ///    a name that resolves somewhere else — DNS-only onto a tunnel resolves to nothing at all.
   public bool IsAsWritten(DnsRecord record, DnsRecordKind kind, string value, int ttl) {
     if (record.Kind != kind) { return false; }
-    var v = kind == DnsRecordKind.CNAME ? NormalisedDnsName(value) : value.Trim();
+    var v = kind == DnsRecordKind.CNAME ? DnsName.Normalised(value) : value.Trim();
     if (record.Value.ToLower().TrimEnd('.') != v.ToLower()) { return false; }
     var proxied = Proxied(kind, v);
     if (record.Proxied != proxied) { return false; }
@@ -76,11 +76,11 @@ public class CloudflareDns : IDnsProvider {
 
   /// `owner` null: the comment is not compared, and a write sends none.
   void Set(string name, DnsRecordKind kind, string value, int ttl, string? owner) {
-    if (!IsAddressKind(kind)) {
+    if (!DnsRecord.IsAddressKind(kind)) {
       throw new ValidationException($"SetRecord writes an address — A, AAAA or CNAME — and {name} was asked for a TXT. A TXT value is added with AddTxtValue, which never replaces another.");
     }
-    var n = NormalisedDnsName(name);
-    var v = kind == DnsRecordKind.CNAME ? NormalisedDnsName(value) : value.Trim();
+    var n = DnsName.Normalised(name);
+    var v = kind == DnsRecordKind.CNAME ? DnsName.Normalised(value) : value.Trim();
     var zone = ZoneOf(n);
     var keep = "";
     // ⚠ WHAT DIFFERS GOES FIRST. A CNAME cannot share its name with an A, and Cloudflare refuses the create while the
@@ -88,7 +88,7 @@ public class CloudflareDns : IDnsProvider {
     //   is updated in place, which is one write with no moment at which the name resolves to nothing.
     foreach (var r in RecordsNamed(zone, n)) {
       var k = KindOf(r.Type);
-      if (k == null || !IsAddressKind(k.Value)) { continue; }
+      if (k == null || !DnsRecord.IsAddressKind(k.Value)) { continue; }
       if (keep == "" && k.Value == kind) {
         keep = r.RecordId;
         var markDiffers = owner != null && (r.Comment ?? "") != owner;
@@ -105,11 +105,11 @@ public class CloudflareDns : IDnsProvider {
   }
 
   public void DeleteRecords(string name) {
-    var n = NormalisedDnsName(name);
+    var n = DnsName.Normalised(name);
     var zone = ZoneOf(n);
     foreach (var r in RecordsNamed(zone, n)) {
       var k = KindOf(r.Type);
-      if (k == null || !IsAddressKind(k.Value)) { continue; }
+      if (k == null || !DnsRecord.IsAddressKind(k.Value)) { continue; }
       Write("DELETE", "/zones/" + zone.ZoneId + "/dns_records/" + r.RecordId, "");
     }
   }
@@ -117,7 +117,7 @@ public class CloudflareDns : IDnsProvider {
   /// ⛔ A POST OF ONE MORE TXT RECORD — never a PUT over the name's TXT. Cloudflare holds each TXT value as a record of
   ///   its own, so adding one is creating one, and the values already there are not read, let alone rewritten.
   public void AddTxtValue(string name, string value, int ttl) {
-    var n = NormalisedDnsName(name);
+    var n = DnsName.Normalised(name);
     var zone = ZoneOf(n);
     foreach (var r in RecordsNamed(zone, n)) {
       if (r.Type == "TXT" && Unquoted(r.Content) == value) { return; }
@@ -127,7 +127,7 @@ public class CloudflareDns : IDnsProvider {
 
   /// Deletes exactly the record holding `value` — every other TXT at the name stays, whoever published it.
   public void RemoveTxtValue(string name, string value) {
-    var n = NormalisedDnsName(name);
+    var n = DnsName.Normalised(name);
     var zone = ZoneOf(n);
     foreach (var r in RecordsNamed(zone, n)) {
       if (r.Type == "TXT" && Unquoted(r.Content) == value) {
@@ -148,7 +148,7 @@ public class CloudflareDns : IDnsProvider {
       var list = JsonSerializer.Deserialize<ZoneList>(Get("/zones?per_page=50&page=" + Convert.ToString(page)));
       foreach (var z in list.Result) {
         seen.Add(z.Name);
-        if (IsAtOrUnder(name, z.Name) && (best == null || z.Name.Length > best.Name.Length)) { best = z; }
+        if (DnsName.IsAtOrUnder(name, z.Name) && (best == null || z.Name.Length > best.Name.Length)) { best = z; }
       }
       if (list.ResultInfo == null || list.ResultInfo.Page >= list.ResultInfo.TotalPages) { break; }
       page = page + 1;
@@ -166,7 +166,7 @@ public class CloudflareDns : IDnsProvider {
       "/zones/" + zone.ZoneId + "/dns_records?per_page=100&name=" + Uri.EscapeDataString(name)));
     List<HeldRecord> exact = [];
     foreach (var r in list.Result) {
-      if (NormalisedDnsName(r.Name) == name) { exact.Add(r); }
+      if (DnsName.Normalised(r.Name) == name) { exact.Add(r); }
     }
     return exact;
   }
@@ -177,7 +177,7 @@ public class CloudflareDns : IDnsProvider {
   DnsRecord Record(HeldRecord r) {
     var kind = KindOf(r.Type) ?? DnsRecordKind.TXT;
     var value = r.Type == "TXT" ? Unquoted(r.Content) : r.Content.Trim().TrimEnd('.');
-    return new DnsRecord { Name = NormalisedDnsName(r.Name), Kind = kind, Value = value, Ttl = (int)r.Ttl, ProviderId = r.RecordId,
+    return new DnsRecord { Name = DnsName.Normalised(r.Name), Kind = kind, Value = value, Ttl = (int)r.Ttl, ProviderId = r.RecordId,
       Proxied = r.Proxied, Owner = r.Comment ?? "" };
   }
 
@@ -222,7 +222,7 @@ public class CloudflareDns : IDnsProvider {
   ///    through its edge, so a DNS-only CNAME there resolves to nothing anybody can reach. Every other
   ///    record stays DNS only, which is the package's rule.
   bool Proxied(DnsRecordKind kind, string value) {
-    return kind == DnsRecordKind.CNAME && NormalisedDnsName(value).EndsWith(".cfargotunnel.com");
+    return kind == DnsRecordKind.CNAME && DnsName.Normalised(value).EndsWith(".cfargotunnel.com");
   }
 
   Dictionary<string, string> Headers() {

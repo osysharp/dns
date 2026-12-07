@@ -77,7 +77,7 @@ void a_txt_value_is_one_more_record_and_removing_one_leaves_the_other_zones_chal
     Standing("zone-root", "TXT", "_acme-challenge.osyrin.test", "\"zone-a-proof\"");
     Cloudflare().AddTxtValue("_acme-challenge.osyrin.test", "zone-b-proof", 60);
     Cloudflare().AddTxtValue("_acme-challenge.osyrin.test", "zone-b-proof", 60);
-    var values = TxtValuesAt(Cloudflare().ListRecords("osyrin.test"), "_acme-challenge.osyrin.test");
+    var values = DnsRecord.TxtValuesAt(Cloudflare().ListRecords("osyrin.test"), "_acme-challenge.osyrin.test");
     Assert.Equal(2, values.Count);
     Assert.Contains("zone-a-proof", values);
     Assert.Contains("zone-b-proof", values);
@@ -119,8 +119,8 @@ void a_record_with_the_right_target_and_the_wrong_proxied_flag_is_not_as_written
     FakeCfRecord.Single(r => r.Name == "plain.osyrin.test").Proxied = true;
     FakeCfRecord.Single(r => r.Name == "plain.osyrin.test").Ttl = 1;
     var listed = Cloudflare().ListRecords("osyrin.test");
-    var app = AddressRecordsAt(listed, "app.osyrin.test")[0];
-    var plain = AddressRecordsAt(listed, "plain.osyrin.test")[0];
+    var app = DnsRecord.AddressRecordsAt(listed, "app.osyrin.test")[0];
+    var plain = DnsRecord.AddressRecordsAt(listed, "plain.osyrin.test")[0];
     Assert.False(app.Proxied);
     Assert.True(plain.Proxied);
     Assert.False(Cloudflare().IsAsWritten(app, DnsRecordKind.CNAME, tunnel, 60));
@@ -132,8 +132,8 @@ void a_record_with_the_right_target_and_the_wrong_proxied_flag_is_not_as_written
     Assert.False(FakeCfRecord.Single(r => r.Name == "plain.osyrin.test").Proxied);
     Assert.Equal(2, FakeCfCall.Where(c => c.Method == "PUT").ToList().Count);
     var again = Cloudflare().ListRecords("osyrin.test");
-    Assert.True(Cloudflare().IsAsWritten(AddressRecordsAt(again, "app.osyrin.test")[0], DnsRecordKind.CNAME, tunnel, 60));
-    Assert.True(Cloudflare().IsAsWritten(AddressRecordsAt(again, "plain.osyrin.test")[0], DnsRecordKind.CNAME, "gw.zone-a.example.net", 60));
+    Assert.True(Cloudflare().IsAsWritten(DnsRecord.AddressRecordsAt(again, "app.osyrin.test")[0], DnsRecordKind.CNAME, tunnel, 60));
+    Assert.True(Cloudflare().IsAsWritten(DnsRecord.AddressRecordsAt(again, "plain.osyrin.test")[0], DnsRecordKind.CNAME, "gw.zone-a.example.net", 60));
   }
 }
 
@@ -144,7 +144,7 @@ void an_owned_record_carries_its_mark_in_its_comment_and_the_listing_names_it() 
   runas (T) {
     Cloudflare().SetOwnedRecord("billing.osyrin.test", DnsRecordKind.CNAME, "gw.zone-a.example.net", 60, "Osyrin Admin abc123");
     Assert.Equal("Osyrin Admin abc123", FakeCfRecord.Single(r => r.Name == "billing.osyrin.test").Comment);
-    Assert.Equal("Osyrin Admin abc123", AddressRecordsAt(Cloudflare().ListRecords("osyrin.test"), "billing.osyrin.test")[0].Owner);
+    Assert.Equal("Osyrin Admin abc123", DnsRecord.AddressRecordsAt(Cloudflare().ListRecords("osyrin.test"), "billing.osyrin.test")[0].Owner);
     var writes = FakeCfCall.Where(c => c.Method != "GET").ToList().Count;
     Cloudflare().SetOwnedRecord("billing.osyrin.test", DnsRecordKind.CNAME, "gw.zone-a.example.net", 60, "Osyrin Admin abc123");
     Assert.Equal(writes, FakeCfCall.Where(c => c.Method != "GET").ToList().Count);
@@ -153,7 +153,7 @@ void an_owned_record_carries_its_mark_in_its_comment_and_the_listing_names_it() 
     Assert.Equal("Osyrin Admin abc123", FakeCfRecord.Single(r => r.Name == "billing.osyrin.test").Comment);
     // A record nobody marked lists no owner.
     Standing("zone-root", "CNAME", "other.osyrin.test", "gw.zone-a.example.net");
-    Assert.Equal("", AddressRecordsAt(Cloudflare().ListRecords("osyrin.test"), "other.osyrin.test")[0].Owner);
+    Assert.Equal("", DnsRecord.AddressRecordsAt(Cloudflare().ListRecords("osyrin.test"), "other.osyrin.test")[0].Owner);
   }
 }
 
@@ -177,11 +177,11 @@ void a_listing_holds_the_four_kinds_under_the_domain_and_leaves_out_the_rest() {
     Standing("zone-root", "TXT", "osyrin.test", "\"v=spf1 -all\"");
     var records = Cloudflare().ListRecords("osyrin.test");
     Assert.Equal(2, records.Count);
-    var cname = AddressRecordsAt(records, "a--b.osyrin.test");
+    var cname = DnsRecord.AddressRecordsAt(records, "a--b.osyrin.test");
     Assert.Equal(1, cname.Count);
     Assert.Equal("gw.example.net", cname[0].Value);
     // The quotes Cloudflare wraps a TXT in are not part of the value.
-    Assert.Equal("v=spf1 -all", TxtValuesAt(records, "osyrin.test")[0]);
+    Assert.Equal("v=spf1 -all", DnsRecord.TxtValuesAt(records, "osyrin.test")[0]);
   }
 }
 

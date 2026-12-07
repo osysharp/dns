@@ -4,7 +4,7 @@
 app DnsCloudflareKitTests {
   model "model/**/*.osy";
   tests "**/*.test.osy";
-  use Osysharp.Dns@0;
+  use Osysharp.Dns@1;
   use Osysharp.Dns.Cloudflare@1 { egress "api.cloudflare.com"; }
   use Osysharp.Http;
 }

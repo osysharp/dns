@@ -4,7 +4,7 @@ Cloudflare DNS as an [Osysharp.Dns](https://osyrin.com/templates/kits/dns/) prov
 only `api.cloudflare.com`.
 
 ```osy
-use Osysharp.Dns@0;
+use Osysharp.Dns@1;
 use Osysharp.Dns.Cloudflare@1 { egress "api.cloudflare.com"; }
 
 app.Dns = new DnsSetup {
